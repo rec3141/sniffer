@@ -3,7 +3,7 @@
 Can the smell of gut gas predict the gut microbiome? This repo starts with a public dataset that
 has both stool volatiles and shotgun metagenomes from the same people.
 
-**[Interactive clustered heatmap](https://rec3141.github.io/sniffer/)**
+**[Interactive clustered heatmap](https://rec3141.github.io/sniffer/)** · **[Paired t-SNE maps of people and compounds](https://rec3141.github.io/sniffer/tsne.html)**
 
 ## Data
 
@@ -32,11 +32,12 @@ Wang et al. 2020, *Gut*, [doi:10.1136/gutjnl-2019-319766](https://doi.org/10.113
 
 ## Scripts
 
-Python 3 with numpy and scipy. Run from `scripts/`.
+Python 3 with numpy and scipy (scikit-learn for `build_tsne.py`). Run from `scripts/`.
 
 | Script | Does |
 |---|---|
 | `build_heatmap.py` | Builds `docs/index.html` |
+| `build_tsne.py` | Builds `docs/tsne.html` |
 | `check_clusters.py` | Cluster separation and stability against shuffled data |
 | `extract_eics.py`, `.sbatch` | Extracts ion traces from the raw MTBLS700 CDF files to `eics.npz` |
 | `h2s.py` | Measures H2S and methanethiol; needs `data/eics.npz`, writes `data/h2s_methanethiol.tsv` |

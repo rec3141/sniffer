@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stool volatiles: paired t-SNE maps</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#191919;--mute:#666;--line:#ddd;--mid:#dcdcdc;--lo:#1757ac;--lo2:#6aabf1;--hi:#b3261f;--hi2:#f0908c;--ctl:#00b894;--pat:#6a4ce2;--s0:#fbd0b5;--s1:#8f360a;--dot:#b5b5b5;--od:#257de0}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--ink:#efefef;--mute:#9c9c9c;--line:#3a3a3a;--mid:#4a4a4a;--lo:#84b9f3;--lo2:#2370cd;--hi:#ff9d98;--hi2:#b84040;--ctl:#00a888;--pat:#9887ef;--s0:#5a3422;--s1:#ffb48c;--dot:#666;--od:#338ced}}
+*{box-sizing:border-box}body{margin:0;padding:20px 24px;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+h1{font-size:21px;margin:0 0 4px}h2{font-size:15px;margin:0}p{max-width:85ch;margin:4px 0 10px}.mute{color:var(--mute)}a{color:inherit}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:12px 0}.bar label{display:flex;gap:6px;align-items:center}select,input,button{font:inherit}
+#two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px}
+.leg{font-size:12px;color:var(--mute);min-height:38px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}.leg span{display:inline-flex;gap:5px;align-items:center}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block}.gr{width:90px;height:9px;border-radius:2px;display:inline-block}
+svg{width:100%;display:block;border:1px solid var(--line);border-radius:6px}circle{stroke:var(--bg);stroke-width:1.5;cursor:pointer}circle.on{stroke:var(--ink);stroke-width:2.5}circle:focus{outline:none;stroke:var(--ink)}
+text{font:11px system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
+#tip{position:fixed;pointer-events:none;display:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:12px;box-shadow:0 3px 12px #0003;z-index:9;max-width:320px}
+table{border-collapse:collapse;font-size:12px}td,th{padding:2px 12px 2px 0;text-align:left;border-bottom:1px solid var(--line)}#tbl{max-height:400px;overflow:auto}
+</style></head><body>
+<p class="mute"><a href="./">Clustered heatmap</a> · <b>Paired t-SNE maps</b></p>
+<h1>People and compounds, mapped side by side</h1>
+<p>Left: people whose stool volatiles look alike sit together. Right: compounds that rise and fall together across people sit together. <b>Click a compound</b> to colour people by how much they have. <b>Click a person</b> to colour compounds by that person's profile.</p>
+<p class="mute">Only close neighbours mean anything on a t-SNE map. Distances between groups, group sizes and empty gaps do not, and clumps can appear in data without real types. Controls and patients were largely run on different days, so separation between them may be instrument drift.</p>
+<div class="bar">
+<label>People <select id="ss"><option value="all">Everyone (287)</option><option value="control">Controls (67)</option><option value="patient">Patients (220)</option></select></label>
+<label><input type="checkbox" id="nm"> Remove overall signal</label>
+<label>Colour people by <select id="by"><option value="group">Group</option><option value="date">Run date</option><option value="level">Overall signal</option></select></label>
+<label>Compound <select id="cp"><option value="">None</option></select></label>
+<label>Person <select id="pp"><option value="">None</option></select></label>
+<button id="clr">Clear</button></div>
+<div id="two"><section><h2>People</h2><div class="leg" id="l0"></div><svg id="m0" viewBox="0 0 600 560" role="group" aria-label="t-SNE map of people"></svg></section>
+<section><h2>Compounds</h2><div class="leg" id="l1"></div><svg id="m1" viewBox="0 0 600 560" role="group" aria-label="t-SNE map of compounds"></svg></section></div>
+<details style="margin-top:14px"><summary>Table of the current selection</summary><div id="tbl"></div></details>
+<p class="mute" id="note"></p>
+<p class="mute">Data: Wang et al. 2020, <i>Gut</i>, <a href="https://doi.org/10.1136/gutjnl-2019-319766">doi:10.1136/gutjnl-2019-319766</a>, from <a href="https://www.ebi.ac.uk/metabolights/MTBLS700">MetaboLights MTBLS700</a>. Compound names are the depositors' library matches; odor class names are informal. <a href="https://github.com/rec3141/sniffer">Code</a>.</p>
+<div id="tip"></div>
+<script>
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),NS='http://www.w3.org/2000/svg';
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),mix=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t))})`;
+const T=D.samples.map(s=>Date.parse(s[3]+'Z')),t0=Math.min(...T),t1=Math.max(...T),ls=[...D.level].sort((a,b)=>a-b),l0=ls[7],l1=ls[ls.length-8];
+let comp=null,pers=null,M,Z; // comp: compound row; pers: sample index
+const div=z=>{const a=Math.min(1,Math.abs(z)/2.5),[x,y]=(z<0?['--lo2','--lo']:['--hi2','--hi']).map(n=>rgb(css(n)));return a<.5?mix(rgb(css('--mid')),x,a*2):mix(x,y,a*2-1)};
+const seq=t=>mix(rgb(css('--s0')),rgb(css('--s1')),Math.max(0,Math.min(1,t)));
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),val=(r,s)=>D.det[r][s]=='1'?(10**D.L[r][s]).toPrecision(2)+' relative to 2-octanol':'not detected';
+const G='<i class="gr" style="background:linear-gradient(90deg,var(--lo),var(--lo2),var(--mid),var(--hi2),var(--hi))"></i>',Q='<i class="gr" style="background:linear-gradient(90deg,var(--s0),var(--s1))"></i>';
+function who(s){const m=D.samples[s];return`<b>${m[0]}</b> · ${m[1]}${m[1]=='patient'?', block '+m[2]:''}<br>Run ${m[3].replace('T',' ')}`}
+function what(r){return`<b>${esc(D.names[r])}</b>${D.odor[r]?' · '+D.odor[r]:''}`}
+function plot(svg,pts,ids,fill,rad,on,tip,pick){svg.replaceChildren();
+  ids.map((id,i)=>[id,i]).sort((a,b)=>rad(a[0])-rad(b[0])).forEach(([id,i])=>{const c=document.createElementNS(NS,'circle');c.setAttribute('cx',300+pts[i][0]*275);c.setAttribute('cy',280-pts[i][1]*255);c.setAttribute('r',rad(id));c.style.fill=fill(id,i);if(id===on)c.classList.add('on');
+    c.onmousemove=e=>{const t=$('tip');t.innerHTML=tip(id,i);t.style.display='block';t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+'px';t.style.top=Math.min(e.clientY+14,innerHeight-t.offsetHeight-8)+'px'};
+    c.onmouseleave=()=>$('tip').style.display='none';c.onclick=()=>pick(id);svg.append(c)})}
+function labels(svg,list){const used=[];list.forEach(([x,y,s,must])=>{const w=s.length*6+4;for(const[dx,dy,an]of[[9,4,0],[-9,4,1],[0,-10,.5],[0,19,.5]]){const a=x+dx-w*an,b=[a,y+dy-11,a+w,y+dy+3];if(b[0]<2||b[2]>598||b[1]<2||b[3]>558||used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]))continue;used.push(b);const t=document.createElementNS(NS,'text');t.setAttribute('x',x+dx);t.setAttribute('y',y+dy);t.setAttribute('text-anchor',['start','middle','end'][an*2]);t.textContent=s;svg.append(t);return}})}
+function draw(){M=D.maps[`${$('nm').checked?'centred':'raw'}|${$('ss').value}`];const cen=$('nm').checked,n=M.cols.length;if(pers!=null&&!M.cols.includes(pers))pers=null;
+  Z=D.L.map(row=>{const v=M.cols.map(c=>row[c]-(cen?D.level[c]:0)),m=v.reduce((a,b)=>a+b)/n,s=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/n)||1;return v.map(x=>(x-m)/s)});
+  $('cp').value=comp??'';$('pp').innerHTML='<option value="">None</option>'+M.cols.map(s=>`<option value="${s}">${D.samples[s][0]}</option>`).join('');$('pp').value=pers??'';
+  const by=$('by').value,rows=D.names.map((_,i)=>i),pj=pers==null?-1:M.cols.indexOf(pers);
+  plot($('m0'),M.S,M.cols,(s,i)=>comp!=null?div(Z[comp][i]):by=='group'?css(D.samples[s][1]=='control'?'--ctl':'--pat'):by=='date'?seq((T[s]-t0)/(t1-t0)):seq((D.level[s]-l0)/(l1-l0)),s=>s===pers?8:5.5,pers,(s,i)=>who(s)+(comp!=null?`<br>${esc(D.names[comp])}: ${val(comp,s)} (z ${Z[comp][i].toFixed(2)})`:''),s=>{pers=pers===s?null:s;draw()});
+  plot($('m1'),M.C,rows,r=>pers!=null?div(Z[r][pj]):css(D.odor[r]?'--od':'--dot'),r=>r===comp?8.5:D.odor[r]?7:5,comp,r=>what(r)+(pers!=null?`<br>${D.samples[pers][0]}: ${val(r,pers)} (z ${Z[r][pj].toFixed(2)})`:''),r=>{comp=comp===r?null:r;draw()});
+  const xy=(p)=>[300+p[0]*275,280-p[1]*255];
+  labels($('m1'),rows.filter(r=>D.odor[r]||r===comp).sort((a,b)=>(b===comp)-(a===comp)).map(r=>[...xy(M.C[r]),D.names[r]]));
+  if(pers!=null)labels($('m0'),[[...xy(M.S[pj]),D.samples[pers][0]]]);
+  $('l0').innerHTML=comp!=null?`<span>Coloured by <b>${esc(D.names[comp])}</b></span><span>less ${G} more than average (z ±2.5)</span>`:by=='group'?'<span><i class="sw" style="background:var(--ctl)"></i>Control</span><span><i class="sw" style="background:var(--pat)"></i>Patient</span>':by=='date'?`<span>9 Dec ${Q} 30 Dec 2016</span>`:`<span>Weak ${Q} strong</span>`;
+  $('l1').innerHTML=pers!=null?`<span>Coloured by <b>${D.samples[pers][0]}</b></span><span>less ${G} more than average (z ±2.5)</span>`:'<span><i class="sw" style="background:var(--od)"></i>Odorant</span><span><i class="sw" style="background:var(--dot)"></i>Other compound</span>';
+  $('note').textContent=`How well each map keeps true neighbours (trustworthiness, 1 is perfect): people ${M.ts}, compounds ${M.tc}. Each map is the best-fitting of 8 random starts.`;
+  let h='';if(comp!=null)h+=`<h2>${esc(D.names[comp])} by person</h2><table><tr><th>Person<th>Group<th>Level<th>z</tr>`+M.cols.map((s,i)=>[s,i]).sort((a,b)=>Z[comp][b[1]]-Z[comp][a[1]]).map(([s,i])=>`<tr><td>${D.samples[s][0]}<td>${D.samples[s][1]}<td>${val(comp,s)}<td>${Z[comp][i].toFixed(2)}</tr>`).join('')+'</table>';
+  if(pers!=null)h+=`<h2>${D.samples[pers][0]} by compound</h2><table><tr><th>Compound<th>Odor class<th>Level<th>z</tr>`+[...rows].sort((a,b)=>Z[b][pj]-Z[a][pj]).map(r=>`<tr><td>${esc(D.names[r])}<td>${D.odor[r]}<td>${val(r,pers)}<td>${Z[r][pj].toFixed(2)}</tr>`).join('')+'</table>';
+  $('tbl').innerHTML=h||'Pick a compound or a person.'}
+const order=D.names.map((_,i)=>i).sort((a,b)=>!!D.odor[b]-!!D.odor[a]||D.names[a].localeCompare(D.names[b]));
+$('cp').innerHTML+=order.map(r=>`<option value="${r}">${esc(D.names[r])}${D.odor[r]?' · '+D.odor[r]:''}</option>`).join('');
+$('cp').style.maxWidth='230px';const num=v=>v===''?null:+v;
+$('cp').onchange=e=>{comp=num(e.target.value);draw()};$('pp').onchange=e=>{pers=num(e.target.value);draw()};$('clr').onclick=()=>{comp=pers=null;draw()};
+$('by').onchange=()=>{comp=null;draw()};['ss','nm'].forEach(i=>$(i).onchange=draw);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+const u=new URLSearchParams(location.search);if(u.get('compound')){const i=D.names.indexOf(u.get('compound'));comp=i<0?null:i}if(u.get('person')){const i=D.samples.findIndex(s=>s[0]==u.get('person'));pers=i<0?null:i}if(u.get('people'))$('ss').value=u.get('people');if(u.get('nm'))$('nm').checked=true;draw();
+</script></body></html>
