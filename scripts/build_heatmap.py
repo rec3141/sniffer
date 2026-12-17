@@ -7,28 +7,18 @@ the page from the embedded log10 values with the same formula as prep.zscore.
 """
 import json
 import numpy as np
-from prep import ROOT, ARTEFACT, ODOR, load, logfill, zscore, tree
+from prep import ROOT, ODOR, load, logfill, tree, views
 
 
 def main():
     X, names, runs = load()
     L, det = logfill(X)
-    common = np.array([a >= .5 and not ARTEFACT.search(n) for a, n in zip(det.mean(1), names)])
-    odor = np.array([n in ODOR for n in names])
-    keep = np.flatnonzero(common | odor)
-    level = np.median(L[common], 0)
-    group = np.array([r["group"] for r in runs])
-    sets = {"all": group != "", "control": group == "control", "patient": group == "patient"}
+    vs, keep, level = views(L, det, names, runs)
     trees = {}
-    for norm, M in (("raw", L), ("centred", L - level)):
-        for sk, sm in sets.items():
-            for ck, cm in (("common", common), ("odor", odor)):
-                r, c = np.flatnonzero(cm), np.flatnonzero(sm)
-                Z = zscore(M[np.ix_(r, c)])
-                pack = lambda T: [[int(a), int(b), round(float(h), 2)] for a, b, h, _ in T]
-                trees[f"{norm}|{sk}|{ck}"] = {
-                    "rows": [int(np.searchsorted(keep, i)) for i in r], "cols": c.tolist(),
-                    "rt": pack(tree(Z)), "ct": pack(tree(Z.T))}
+    for key, r, c, Z in vs:
+        pack = lambda T: [[int(a), int(b), round(float(h), 2)] for a, b, h, _ in T]
+        trees[key] = {"rows": np.searchsorted(keep, r).tolist(), "cols": c.tolist(),
+                      "rt": pack(tree(Z)), "ct": pack(tree(Z.T))}
     data = {
         "names": [names[i] for i in keep],
         "odor": [ODOR.get(names[i], "") for i in keep],
@@ -41,7 +31,7 @@ def main():
     out = ROOT / "docs/index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(page.replace("/*DATA*/null", json.dumps(data, separators=(",", ":")).replace("</", "<\\/")))
-    print(out, out.stat().st_size, "bytes;", common.sum(), "common,", odor.sum(), "odorants")
+    print(out, out.stat().st_size, "bytes;", len(keep), "compounds")
 
 
 if __name__ == "__main__":

@@ -48,3 +48,22 @@ def zscore(L):
 def tree(M):
     d = pdist(M)
     return optimal_leaf_ordering(linkage(d, "ward"), d)
+
+
+def views(L, det, names, runs):
+    """Every view the pages offer: (key, compound rows, sample columns, z-scores).
+
+    Both pages cluster with tree() on these, so cluster numbers agree between them.
+    Also returns the kept compounds and each sample's overall signal level.
+    """
+    common = np.array([a >= .5 and not ARTEFACT.search(n) for a, n in zip(det.mean(1), names)])
+    odor = np.array([n in ODOR for n in names])
+    level = np.median(L[common], 0)
+    group = np.array([r["group"] for r in runs])
+    out = []
+    for norm, M in (("raw", L), ("centred", L - level)):
+        for sk in ("all", "control", "patient"):
+            for ck, cm in (("common", common), ("odor", odor)):
+                r, c = np.flatnonzero(cm), np.flatnonzero((group == sk) | (sk == "all"))
+                out.append((f"{norm}|{sk}|{ck}", r, c, zscore(M[np.ix_(r, c)])))
+    return out, np.flatnonzero(common | odor), level

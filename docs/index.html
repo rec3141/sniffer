@@ -15,7 +15,7 @@ select,input,button{font:inherit}input[type=search]{width:150px}
 canvas{display:block}#tip{position:fixed;pointer-events:none;display:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:12px;box-shadow:0 3px 12px #0003;z-index:9;max-width:320px}
 table{border-collapse:collapse;font-size:12px}td,th{padding:2px 12px 2px 0;text-align:left;border-bottom:1px solid var(--line)}#tbl{max-height:400px;overflow:auto}
 </style></head><body>
-<p class="mute"><b>Clustered heatmap</b> · <a href="tsne.html">Paired t-SNE maps</a></p>
+<p class="mute"><b>Clustered heatmap</b> · <a href="tsne.html" id="other">Paired t-SNE maps</a></p>
 <h1>Do people fall into odor types? Stool volatiles, clustered</h1>
 <p>Each column is one person's stool sample (67 healthy controls, 220 people with end-stage kidney disease); each row is a volatile compound. Colour compares people within a compound, so it cannot rank one compound against another.</p>
 <p class="mute"><b>Read the clusters with caution.</b> The tree always draws groups, but these are weak: silhouette is at most 0.16 with the common compounds and 0.22 with the odorants, where shuffled data already reaches 0.11 (1 is perfectly separated, 0 is none). Most of the structure in raw values is overall signal strength, which "remove overall signal" takes out. Controls and patients were also largely run on different days, so a split between them may be instrument drift.</p>
@@ -56,6 +56,7 @@ function dendro(g,t,n,pos,step,depth,horiz){const mx=t[t.length-1][2],H=Array(n)
   t.forEach((m,i)=>{const a=(pos[m[0]]+.5)*step,b=(pos[m[1]]+.5)*step,q=[[a,y(H[m[0]])],[a,y(m[2])],[b,y(m[2])],[b,y(H[m[1]])]];q.forEach((p,j)=>{const[x,z]=horiz?[p[1],p[0]]:p;j?g.lineTo(x,z):g.moveTo(x,z)})});g.stroke()}
 function draw(){
   V=D.trees[`${$('nm').checked?'centred':'raw'}|${$('ss').value}|${$('cs').value}`];
+  $('other').href=`tsne.html?ss=${$('ss').value}&cs=${$('cs').value}${$('nm').checked?'&nm=1':''}&k0=${Math.min(8,$('k').value)}`;
   const nr=V.rows.length,nc=V.cols.length,cen=$('nm').checked,k=+$('k').value;$('ko').value=k;
   const cl=layout(V.ct,nc),rl=layout(V.rt,nr),cw=Math.max(3,Math.floor((document.body.clientWidth-50-LAB-RT)/nc*2)/2),rh=nr<30?24:14;
   const clu=cut(V.ct,nc,k,cl.ord),q=$('q').value.trim().toLowerCase();
