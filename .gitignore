@@ -1,0 +1,6 @@
+HANDOFF.md
+__pycache__/
+scripts/scratch_*
+data/eics.npz
+data/s_MTBLS700.txt
+data/a_MTBLS700_Fec_GC_MS.txt
